@@ -193,7 +193,8 @@ T difference_norm(const Vector<T> &c, const Vector<T> &r) {
   return sqrt(sum);
 }
 
-template <typename T> Matrix<T> operator&(Vector<T> &c, Vector<T> &r) {
+template <typename T>
+Matrix<T> operator&(const Vector<T> &c, const Vector<T> &r) {
   assert(c.n != 0 && r.n != 0);
   int m = c.n;
   int n = r.n;
@@ -206,7 +207,7 @@ template <typename T> Matrix<T> operator&(Vector<T> &c, Vector<T> &r) {
   return R_1;
 }
 
-template <typename T> T operator*(Vector<T> &r, Vector<T> &c) {
+template <typename T> T operator*(const Vector<T> &r, const Vector<T> &c) {
   assert(r.n == c.n);
   T ans = 0.0f;
   for (int i = 0; i < r.n; i++) {
