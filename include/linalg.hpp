@@ -1,3 +1,5 @@
+#pragma once
+
 #include <algorithm>
 #include <cassert>
 #include <cmath>
@@ -11,7 +13,7 @@ using i64 = long long;
 template <typename T> struct Vector {
   int n;
   vector<T> v;
-  Vector(int n) : n(n), v(n) {}
+  Vector(int n) : n(n), v(n, T(0)) {}
 
   T &operator[](int i) { return v[i]; }
 
@@ -38,8 +40,8 @@ template <typename Type> struct Matrix {
   vector<Type> norms;
 
   Matrix(int m, int n)
-      : m(m), n(n), total_norms(0.0f), frobenuis(0.0f),
-        M(m, vector<Type>(n, 0.0f)), norms(m, 0.0f) {}
+      : m(m), n(n), total_norms(Type(0)), frobenuis(Type(0)),
+        M(m, vector<Type>(n, Type(0))), norms(m, Type(0)) {}
 
   vector<Type> &operator[](int i) { return M[i]; }
   const vector<Type> &operator[](int i) const { return M[i]; }
@@ -79,10 +81,11 @@ template <typename Type> struct Matrix {
     Matrix A = *this;
     Matrix Identity = Matrix(n, n);
     for (int i = 0; i < n; i++) {
-      Identity[i][i] = 1.0f;
+      Identity[i][i] = Type(1);
     }
     // eliminate so that we want to get it upper triangle pivot[i][j], c = 1 /
     // a[i + 1][j]. (a[i + 1][j] * c  - a[i][i]), a[i][i] /= a[i][i];
+    using std::abs;
     for (int i = 0; i < n; i++) {
       int pivot = i;
       for (int j = i + 1; j < n; j++) {
@@ -91,7 +94,7 @@ template <typename Type> struct Matrix {
         }
       }
 
-      if (abs(A[pivot][i]) < 1e-12) {
+      if (abs(A[pivot][i]) < Type(1e-12)) {
         throw runtime_error("Matirx is singular");
       }
 
@@ -119,7 +122,7 @@ template <typename Type> struct Matrix {
   }
 
   Type Sl2_norm(int j) const {
-    Type sz = 0.0f;
+    Type sz = Type(0);
     for (int i = 0; i < (int)n; i++) {
       sz += (M[j][i] * M[j][i]);
     }
@@ -127,7 +130,7 @@ template <typename Type> struct Matrix {
   }
 
   Type SFrobenius() const {
-    Type frobenuis = 0.0f;
+    Type frobenuis = Type(0);
     for (int i = 0; i < m; i++) {
       for (int j = 0; j < n; j++) {
         frobenuis += M[i][j] * M[i][j];
@@ -151,7 +154,7 @@ template <typename T> T Error(T A_frob, T B_frob) {
 
 template <typename T>
 T norms_sum(const vector<T> &Anorms, const vector<T> &Bnorms, int idx) {
-  T S = 0.0f;
+  T S = T(0);
   for (int i = 0; i < idx; i++) {
     S += Anorms[i] * Bnorms[i];
   }
@@ -161,8 +164,8 @@ T norms_sum(const vector<T> &Anorms, const vector<T> &Bnorms, int idx) {
 template <typename T>
 vector<T> Prob(const vector<T> &Anorms, const vector<T> &Bnorms, int idx) {
   T S = norms_sum(Anorms, Bnorms, idx);
-  assert(S > 0.0f);
-  vector<T> P(idx, 0.0f);
+  assert(S > T(0));
+  vector<T> P(idx, T(0));
   for (int i = 0; i < idx; i++) {
     P[i] = (Anorms[i] * Bnorms[i]) / S;
   }
@@ -172,7 +175,7 @@ vector<T> Prob(const vector<T> &Anorms, const vector<T> &Bnorms, int idx) {
 template <typename T>
 T frobenius_diff_sq(const Matrix<T> &X, const Matrix<T> &Y) {
   assert(X.m == Y.m && X.n == Y.n);
-  T total = 0.0f;
+  T total = T(0);
   for (int i = 0; i < X.m; ++i) {
     for (int j = 0; j < X.n; ++j) {
       T diff = X[i][j] - Y[i][j];
@@ -185,11 +188,12 @@ T frobenius_diff_sq(const Matrix<T> &X, const Matrix<T> &Y) {
 template <typename T>
 T difference_norm(const Vector<T> &c, const Vector<T> &r) {
   assert(c.n == r.n);
-  T sum = 0.0f;
+  T sum = T(0);
   for (int i = 0; i < c.n; i++) {
     T diff = c[i] - r[i];
     sum += diff * diff;
   }
+  using std::sqrt;
   return sqrt(sum);
 }
 
@@ -209,7 +213,7 @@ Matrix<T> operator&(const Vector<T> &c, const Vector<T> &r) {
 
 template <typename T> T operator*(const Vector<T> &r, const Vector<T> &c) {
   assert(r.n == c.n);
-  T ans = 0.0f;
+  T ans = T(0);
   for (int i = 0; i < r.n; i++) {
     ans += r[i] * c[i];
   }
@@ -236,7 +240,7 @@ Vector<T> operator*(const Matrix<T> &A, const Vector<T> &x) {
   assert(A.n == x.n);
   Vector<T> b(A.m);
   for (int i = 0; i < A.m; i++) {
-    T sum = 0.0f;
+    T sum = T(0);
     for (int j = 0; j < A.n; j++) {
       sum += A[i][j] * x[j];
     }
@@ -356,7 +360,7 @@ Vector<T> rank_one_change(Matrix<T> &A, Matrix<T> &A_inv, Vector<T> &b,
   T vz = v * z;
 
   Matrix<T> top = ((A_inv * uv * A_inv));
-  T bottom = 1 - sign * vz;
+  T bottom = T(1) - sign * vz;
 
   Matrix<T> low_change_inverse = top / bottom;
   Matrix<T> sum = A_inv + (sign * low_change_inverse);
