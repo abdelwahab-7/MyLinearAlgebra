@@ -1,4 +1,6 @@
+#include <algorithm>
 #include <cassert>
+#include <cmath>
 #include <iostream>
 #include <stdexcept>
 #include <vector>
@@ -14,7 +16,8 @@ template <typename T> struct Vector {
   T &operator[](int i) { return v[i]; }
 
   const T &operator[](int i) const { return v[i]; }
-  const void print() {
+
+  void print() const {
     cout << "[";
     for (int i = 0; i < n; i++) {
       cout << v[i];
@@ -33,21 +36,13 @@ template <typename Type> struct Matrix {
 
   vector<vector<Type>> M;
   vector<Type> norms;
+
   Matrix(int m, int n)
-      : n(n), m(m), total_norms(0.0f), frobenuis(0.0f),
+      : m(m), n(n), total_norms(0.0f), frobenuis(0.0f),
         M(m, vector<Type>(n, 0.0f)), norms(m, 0.0f) {}
 
   vector<Type> &operator[](int i) { return M[i]; }
   const vector<Type> &operator[](int i) const { return M[i]; }
-  Matrix &operator=(const Matrix &other) {
-    if (this == &other) {
-      return *this;
-    }
-    m = other.m;
-    n = other.n;
-    M = other.M;
-    return *this;
-  }
 
   void print() const {
     cout << '[';
@@ -123,7 +118,7 @@ template <typename Type> struct Matrix {
     return Identity;
   }
 
-  const Type Sl2_norm(int j) const {
+  Type Sl2_norm(int j) const {
     Type sz = 0.0f;
     for (int i = 0; i < (int)n; i++) {
       sz += (M[j][i] * M[j][i]);
@@ -131,7 +126,7 @@ template <typename Type> struct Matrix {
     return sz;
   }
 
-  const Type SFrobenius() {
+  Type SFrobenius() const {
     Type frobenuis = 0.0f;
     for (int i = 0; i < m; i++) {
       for (int j = 0; j < n; j++) {
@@ -356,7 +351,6 @@ Vector<T> rank_one_change(Matrix<T> &A, Matrix<T> &A_inv, Vector<T> &b,
   // alpha = v^t w / (1 - v^t z)
   // x = [A^-1 + A^-1 u v^t A^-1 / 1 - v^T A-1 u]b
   Matrix<T> uv = u & v;
-  Vector<T> w = A_inv * b;
   Vector<T> z = A_inv * u;
   T vz = v * z;
 
@@ -388,4 +382,3 @@ Vector<T> rank_k_change(Matrix<T> &A, Matrix<T> &A_inv, const Matrix<T> I,
   x = sum * b;
   return x;
 }
-include<vector>
