@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cassert>
 #include <cmath>
+#include <cstddef>
 #include <iostream>
 #include <stdexcept>
 #include <vector>
@@ -21,7 +22,7 @@ template <typename T> struct Vector {
 
   void print() const {
     cout << "[";
-    for (int i = 0; i < n; i++) {
+    for (size_t i = 0; i < n; i++) {
       cout << v[i];
       if (i + 1 < n)
         cout << ", ";
@@ -36,25 +37,30 @@ template <typename Type> struct Matrix {
   Type total_norms;
   Type frobenuis;
 
-  vector<vector<Type>> M;
+  vector<Type> M;
   vector<Type> norms;
 
   Matrix(int m, int n)
       : m(m), n(n), total_norms(Type(0)), frobenuis(Type(0)),
-        M(m, vector<Type>(n, Type(0))), norms(m, Type(0)) {}
+        M(size_t(m) * n, Type(0)), norms(m, Type(0)) {}
 
-  vector<Type> &operator[](int i) { return M[i]; }
-  const vector<Type> &operator[](int i) const { return M[i]; }
+  Type* operator[](int i) {
+    return M.data() + size_t(i) * n;
+  }
+
+  const Type* operator[](int i) const {
+    return M.data() + size_t(i) * n;
+  }
 
   void print() const {
     cout << '[';
-    for (int i = 0; i < m; ++i) {
+    for (size_t i = 0; i < m; ++i) {
       if (i > 0) {
         cout << ",\n ";
       }
       cout << '[';
-      for (int j = 0; j < n; ++j) {
-        cout << M[i][j];
+      for (size_t j = 0; j < n; ++j) {
+        cout << M[i * n + j];
         if (j + 1 < n) {
           cout << ", ";
         }
@@ -66,9 +72,9 @@ template <typename Type> struct Matrix {
 
   Matrix T() const {
     Matrix t(n, m);
-    for (int i = 0; i < m; i++) {
-      for (int j = 0; j < n; j++) {
-        t[j][i] = M[i][j];
+    for (size_t i = 0; i < m; i++) {
+      for (size_t j = 0; j < n; j++) {
+        t[j][i] = M[i * n + j];
       }
     }
     return t;
@@ -80,15 +86,15 @@ template <typename Type> struct Matrix {
     }
     Matrix A = *this;
     Matrix Identity = Matrix(n, n);
-    for (int i = 0; i < n; i++) {
+    for (size_t i = 0; i < n; i++) {
       Identity[i][i] = Type(1);
     }
     // eliminate so that we want to get it upper triangle pivot[i][j], c = 1 /
     // a[i + 1][j]. (a[i + 1][j] * c  - a[i][i]), a[i][i] /= a[i][i];
     using std::abs;
-    for (int i = 0; i < n; i++) {
+    for (size_t i = 0; i < n; i++) {
       int pivot = i;
-      for (int j = i + 1; j < n; j++) {
+      for (size_t j = i + 1; j < n; j++) {
         if (abs(A[j][i]) > abs(A[pivot][i])) {
           pivot = j;
         }
@@ -98,21 +104,23 @@ template <typename Type> struct Matrix {
         throw runtime_error("Matirx is singular");
       }
 
-      swap(A[i], A[pivot]);
-      swap(Identity[i], Identity[pivot]);
+      for (size_t j = 0; j < n; j++) {
+        swap(A[i][j], A[pivot][j]);
+        swap(Identity[i][j], Identity[pivot][j]);
+      }
 
       Type norm = A[i][i];
-      for (int j = 0; j < n; j++) {
+      for (size_t j = 0; j < n; j++) {
         A[i][j] /= norm;
         Identity[i][j] /= norm;
       }
 
       // Eliminate
-      for (int k = 0; k < n; k++) {
+      for (size_t k = 0; k < n; k++) {
         if (k == i)
           continue;
         Type c = A[k][i];
-        for (int j = 0; j < n; j++) {
+        for (size_t j = 0; j < n; j++) {
           A[k][j] -= c * A[i][j];
           Identity[k][j] -= c * Identity[i][j];
         }
@@ -123,24 +131,24 @@ template <typename Type> struct Matrix {
 
   Type Sl2_norm(int j) const {
     Type sz = Type(0);
-    for (int i = 0; i < (int)n; i++) {
-      sz += (M[j][i] * M[j][i]);
+    const Type* values = (*this)[j];
+    for (size_t i = 0; i < n; i++) {
+      sz += values[i] * values[i];
     }
     return sz;
   }
 
   Type SFrobenius() const {
     Type frobenuis = Type(0);
-    for (int i = 0; i < m; i++) {
-      for (int j = 0; j < n; j++) {
-        frobenuis += M[i][j] * M[i][j];
-      }
+    for (size_t i = 0; i < M.size(); i++) {
+        frobenuis += M[i] * M[i];
     }
     return frobenuis;
   }
 
   void compute_norms() {
-    for (int i = 0; i < m; i++) {
+    total_norms = Type(0);
+    for (size_t i = 0; i < m; i++) {
       norms[i] = Sl2_norm(i);
       total_norms += norms[i];
     }
@@ -155,7 +163,7 @@ template <typename T> T Error(T A_frob, T B_frob) {
 template <typename T>
 T norms_sum(const vector<T> &Anorms, const vector<T> &Bnorms, int idx) {
   T S = T(0);
-  for (int i = 0; i < idx; i++) {
+  for (size_t i = 0; i < idx; i++) {
     S += Anorms[i] * Bnorms[i];
   }
   return S;
@@ -166,7 +174,7 @@ vector<T> Prob(const vector<T> &Anorms, const vector<T> &Bnorms, int idx) {
   T S = norms_sum(Anorms, Bnorms, idx);
   assert(S > T(0));
   vector<T> P(idx, T(0));
-  for (int i = 0; i < idx; i++) {
+  for (size_t i = 0; i < idx; i++) {
     P[i] = (Anorms[i] * Bnorms[i]) / S;
   }
   return P;
@@ -176,11 +184,9 @@ template <typename T>
 T frobenius_diff_sq(const Matrix<T> &X, const Matrix<T> &Y) {
   assert(X.m == Y.m && X.n == Y.n);
   T total = T(0);
-  for (int i = 0; i < X.m; ++i) {
-    for (int j = 0; j < X.n; ++j) {
-      T diff = X[i][j] - Y[i][j];
+  for (size_t i = 0; i < X.M.size(); ++i) {
+      T diff = X.M[i] - Y.M[i];
       total += diff * diff;
-    }
   }
   return total;
 }
@@ -189,7 +195,7 @@ template <typename T>
 T difference_norm(const Vector<T> &c, const Vector<T> &r) {
   assert(c.n == r.n);
   T sum = T(0);
-  for (int i = 0; i < c.n; i++) {
+  for (size_t i = 0; i < c.n; i++) {
     T diff = c[i] - r[i];
     sum += diff * diff;
   }
@@ -203,8 +209,8 @@ Matrix<T> operator&(const Vector<T> &c, const Vector<T> &r) {
   int m = c.n;
   int n = r.n;
   Matrix<T> R_1(m, n);
-  for (int i = 0; i < m; i++) {
-    for (int j = 0; j < n; j++) {
+  for (size_t i = 0; i < m; i++) {
+    for (size_t j = 0; j < n; j++) {
       R_1[i][j] = c[i] * r[j];
     }
   }
@@ -214,7 +220,7 @@ Matrix<T> operator&(const Vector<T> &c, const Vector<T> &r) {
 template <typename T> T operator*(const Vector<T> &r, const Vector<T> &c) {
   assert(r.n == c.n);
   T ans = T(0);
-  for (int i = 0; i < r.n; i++) {
+  for (size_t i = 0; i < r.n; i++) {
     ans += r[i] * c[i];
   }
   return ans;
@@ -253,7 +259,7 @@ template <typename T>
 Vector<T> operator+(const Vector<T> &c, const Vector<T> &r) {
   assert(c.n == r.n);
   Vector<T> res(c.n);
-  for (int i = 0; i < c.n; i++) {
+  for (size_t i = 0; i < c.n; i++) {
     res[i] = c[i] + r[i];
   }
   return res;
@@ -263,10 +269,8 @@ template <typename T>
 Matrix<T> operator+(const Matrix<T> &C, const Matrix<T> &R) {
   assert(C.m == R.m && C.n == R.n);
   Matrix<T> CR(C.m, C.n);
-  for (int i = 0; i < C.m; i++) {
-    for (int j = 0; j < C.n; j++) {
-      CR[i][j] = C[i][j] + R[i][j];
-    }
+  for (size_t i = 0; i < C.M.size(); i++) {
+      CR.M[i] = C.M[i] + R.M[i];
   }
   return CR;
 }
@@ -275,74 +279,64 @@ template <typename T>
 Matrix<T> operator-(const Matrix<T> &C, const Matrix<T> &R) {
   assert(C.m == R.m && C.n == R.n);
   Matrix<T> CR(C.m, C.n);
-  for (int i = 0; i < C.m; i++) {
-    for (int j = 0; j < C.n; j++) {
-      CR[i][j] = C[i][j] - R[i][j];
-    }
+  for (size_t i = 0; i < C.M.size(); i++) {
+      CR.M[i] = C.M[i] - R.M[i];
   }
   return CR;
 }
 
-template <typename T> Vector<T> operator-(const T n, Vector<T> &v) {
-  for (int i = 0; i < v.n; i++) {
+template <typename T> Vector<T> operator-(const T n, Vector<T> v) {
+  for (size_t i = 0; i < v.n; i++) {
     v[i] = n - v[i];
   }
   return v;
 }
 
-template <typename T> Vector<T> operator-(Vector<T> &v, const T n) {
-  for (int i = 0; i < v.n; i++) {
+template <typename T> Vector<T> operator-(Vector<T> v, const T n) {
+  for (size_t i = 0; i < v.n; i++) {
     v[i] -= n;
   }
   return v;
 }
 
-template <typename T> Vector<T> operator/(Vector<T> &v, const T n) {
-  for (int i = 0; i < v.n; i++) {
+template <typename T> Vector<T> operator/(Vector<T> v, const T n) {
+  for (size_t i = 0; i < v.n; i++) {
     v[i] /= n;
   }
   return v;
 }
 
-template <typename T> Vector<T> operator*(const T n, Vector<T> &v) {
-  for (int i = 0; i < v.n; i++) {
+template <typename T> Vector<T> operator*(const T n, Vector<T> v) {
+  for (size_t i = 0; i < v.n; i++) {
     v[i] *= n;
   }
   return v;
 }
 
-template <typename T> Matrix<T> operator-(const T n, Matrix<T> &A) {
-  for (int i = 0; i < A.m; i++) {
-    for (int j = 0; j < A.n; j++) {
-      A[i][j] = n - A[i][j];
-    }
+template <typename T> Matrix<T> operator-(const T n, Matrix<T> A) {
+  for (size_t i = 0; i < A.M.size(); i++) {
+    A.M[i] = n - A.M[i];
   }
   return A;
 }
 
-template <typename T> Matrix<T> operator-(Matrix<T> &A, const T n) {
-  for (int i = 0; i < A.m; i++) {
-    for (int j = 0; j < A.n; j++) {
-      A[i][j] -= n;
-    }
+template <typename T> Matrix<T> operator-(Matrix<T> A, const T n) {
+  for (size_t i = 0; i < A.M.size(); i++) {
+    A.M[i] -= n;
   }
   return A;
 }
 
-template <typename T> Matrix<T> operator/(Matrix<T> &A, const T n) {
-  for (int i = 0; i < A.m; i++) {
-    for (int j = 0; j < A.n; j++) {
-      A[i][j] /= n;
-    }
+template <typename T> Matrix<T> operator/(Matrix<T> A, const T n) {
+  for (size_t i = 0; i < A.M.size(); i++) {
+    A.M[i] /= n;
   }
   return A;
 }
 
-template <typename T> Matrix<T> operator*(const T n, Matrix<T> &A) {
-  for (int i = 0; i < A.m; i++) {
-    for (int j = 0; j < A.n; j++) {
-      A[i][j] *= n;
-    }
+template <typename T> Matrix<T> operator*(const T n, Matrix<T> A) {
+  for (size_t i = 0; i < A.M.size();i++) {
+    A.M[i] *= n;
   }
   return A;
 }
